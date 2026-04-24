@@ -24,7 +24,7 @@ Start from ambiguous requirements and walk all the way to:
    - `AC-2`: reject invalid input
    - `AC-3`: redirect works
 4. Initialize stacked-commits metadata
-5. Bootstrap Phoenix app
+5. Bootstrap Rails app
 6. Define plans + assertions
 7. Execute plans through runtime
 8. Inspect evidence + approve or reject

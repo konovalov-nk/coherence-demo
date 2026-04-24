@@ -31,3 +31,7 @@ It should coordinate:
 ## First example it must support
 
 Run one browser plan against the URL shortener scenario and assemble a reviewable run bundle.
+
+## Design notes
+
+- `docs/runtime-adapter-strategy.md` - Cross-platform runtime strategy (web/cli/mobile), evidence model, and local-vs-matrix execution modes.

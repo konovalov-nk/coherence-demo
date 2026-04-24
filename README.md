@@ -34,20 +34,25 @@ After extracting, initialize a git repo and use the scripts in `scripts/` to wir
 
 ## Demo environment
 
-For interactive scenario walkthroughs, use the JupyterLab + Dagger container:
+For interactive scenario walkthroughs, use the lab container:
 
 ```bash
 # Start the demo environment
 make demo-up
 
 # Open http://localhost:8888 in your browser
+# Optional live headed browser view: http://localhost:6080/vnc.html
+# Demo Rails app: http://localhost:3000
 
 # Stop the demo environment
 make demo-down
 ```
 
 The demo container includes:
-- JupyterLab for interactive notebooks
+- JupyterLab + IRuby kernel
+- Ruby on Rails + Node.js + Playwright (Chromium)
+- Xvfb + noVNC for headed browser playback
+- tmux/terminal tooling for interactive step-by-step runs
 - Dagger CLI and Python SDK
 - Access to your workspace and Docker daemon
 
