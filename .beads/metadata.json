@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "monorepo_starter_codex",
+  "project_id": "31023029-162d-4cdb-8620-a09e648e7ee9"
+}
