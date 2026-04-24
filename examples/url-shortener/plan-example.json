@@ -1,0 +1,17 @@
+{
+  "id": "PLAN-AC-1",
+  "runtime": "browser",
+  "steps": [
+    { "op": "goto", "url": "http://localhost:4000/" },
+    { "op": "type", "target": { "kind": "label", "text": "URL" }, "value": "https://example.com" },
+    { "op": "click", "target": { "kind": "role", "role": "button", "text": "Shorten" } }
+  ],
+  "observe": [
+    { "object": "urls_table", "adapter": "sql", "query": "select id, original, short from urls order by id desc limit 5" },
+    { "object": "ui_result", "adapter": "browser", "kind": "page" }
+  ],
+  "assertions": [
+    { "kind": "row_count_delta", "object": "urls_table", "expected_delta": 1 },
+    { "kind": "text_contains", "object": "ui_result", "value": "http://localhost:4000/" }
+  ]
+}

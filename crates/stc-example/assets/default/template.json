@@ -1,0 +1,8 @@
+{
+  "sections": [
+    { "heading": "Context", "file": "context.md", "required": true },
+    { "heading": "Why", "file": "why.md", "required": true },
+    { "heading": "Verify", "file": "verify.md", "required": true },
+    { "heading": "Refs", "file": "refs.md", "required": false }
+  ]
+}

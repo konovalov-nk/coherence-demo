@@ -1,0 +1,86 @@
+# Manifest of subtree roots you can later connect to separate upstream repositories.
+# These are just paths right now. After extracting:
+#   git init
+#   git add .
+#   git commit -m "chore: initial monorepo skeleton"
+# ...then wire subtree remotes as needed.
+
+[[subtree]]
+name = "stc-core"
+path = "crates/stc-core"
+kind = "rust-lib"
+
+[[subtree]]
+name = "stc-cli"
+path = "crates/stc-cli"
+kind = "rust-bin"
+
+[[subtree]]
+name = "spec-core"
+path = "crates/spec-core"
+kind = "rust-lib"
+
+[[subtree]]
+name = "spec-store-sqlite"
+path = "crates/spec-store-sqlite"
+kind = "rust-lib"
+
+[[subtree]]
+name = "plan-ir"
+path = "crates/plan-ir"
+kind = "rust-lib"
+
+[[subtree]]
+name = "evidence-core"
+path = "crates/evidence-core"
+kind = "rust-lib"
+
+[[subtree]]
+name = "runtime-core"
+path = "crates/runtime-core"
+kind = "rust-lib"
+
+[[subtree]]
+name = "runtime-cli"
+path = "crates/runtime-cli"
+kind = "rust-lib"
+
+[[subtree]]
+name = "runtime-browser-client"
+path = "crates/runtime-browser-client"
+kind = "rust-lib"
+
+[[subtree]]
+name = "review-core"
+path = "crates/review-core"
+kind = "rust-lib"
+
+[[subtree]]
+name = "review-tui"
+path = "crates/review-tui"
+kind = "rust-bin"
+
+[[subtree]]
+name = "codeintel-core"
+path = "crates/codeintel-core"
+kind = "rust-lib"
+
+[[subtree]]
+name = "codeintel-scip"
+path = "crates/codeintel-scip"
+kind = "rust-lib"
+
+[[subtree]]
+name = "blast-radius"
+path = "crates/blast-radius"
+kind = "rust-lib"
+
+[[subtree]]
+name = "git-meta"
+path = "crates/git-meta"
+kind = "rust-lib"
+
+[[subtree]]
+name = "browser-worker"
+path = "apps/browser-worker"
+kind = "ts-app"

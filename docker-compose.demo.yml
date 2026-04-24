@@ -1,0 +1,18 @@
+version: "3.8"
+
+services:
+  jupyter-dagger:
+    build:
+      context: .
+      dockerfile: docker/jupyter-dagger/Dockerfile
+    container_name: jupyter-dagger-demo
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - "8889:8888"
+    environment:
+      - JUPYTER_TOKEN=dev
+    stdin_open: true
+    tty: true

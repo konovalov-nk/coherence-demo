@@ -1,0 +1,5 @@
+# Cargo
+/target
+
+# stacked-commits
+.stc

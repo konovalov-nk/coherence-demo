@@ -1,0 +1,12 @@
+target/
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+.DS_Store
+*.sqlite3
+*.db
+.env
+.env.*
+.tmp/

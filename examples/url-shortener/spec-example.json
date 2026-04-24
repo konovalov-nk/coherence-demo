@@ -1,0 +1,21 @@
+{
+  "id": "SCIP-URLS-001",
+  "feature": "URL Shortener MVP",
+  "level": "product",
+  "status": "draft",
+  "problem_goal_intent": "Allow a user to submit a URL, receive a short URL, and later redirect from short URL to original URL.",
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "title": "Create short URL successfully"
+    },
+    {
+      "id": "AC-2",
+      "title": "Reject invalid URL"
+    },
+    {
+      "id": "AC-3",
+      "title": "Redirect works"
+    }
+  ]
+}
