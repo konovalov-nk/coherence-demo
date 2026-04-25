@@ -126,6 +126,8 @@ See `docker/README.md` for details.
 
 Start in `docs/bootstrap/` before asking an agent to implement packages.
 
+For CLI scaffolding conventions, see `docs/cli-conventions.md`.
+
 Recommended reading order:
 
 - `docs/bootstrap/00-vision.md`

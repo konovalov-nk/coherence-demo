@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+  "crates/cli-core",
   "crates/stc-core",
   "crates/stc-cli",
   "crates/spec-core",
@@ -44,6 +45,7 @@ print_stdout = "allow"
 print_stderr = "allow"
 
 [workspace.dependencies]
+cli-core = { path = "crates/cli-core" }
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 ratatui = "0.29"
