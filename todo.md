@@ -67,3 +67,10 @@ Each crate has a separate progress file under `docs/progress/crates/`.
 - [ ] Define E2E test harness for Playwright/runtime flows (headed and headless profiles, evidence capture assertions).
 - [ ] Define E2E test harness for SCIP/indexing flows with fixture repos and deterministic output checks.
 - [ ] Add CI-friendly smoke profile that runs minimal trustworthy checks for spec/ac/plan/e2e/review/stc loop.
+
+## 6) Solo execution workflow (bd)
+
+- [ ] Adopt and iterate `docs/workflow-solo-bd.md` as the default solo development workflow.
+- [ ] Initialize `bd` in this repository and map `todo.md` items into beads hierarchy.
+- [ ] Enforce `Context/Why/Verify` commit body for implementation commits.
+- [ ] Run periodic self-review batches (10-20 commits) with explicit verification notes.

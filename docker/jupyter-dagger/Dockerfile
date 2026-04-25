@@ -24,6 +24,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     libzmq3-dev \
     libsqlite3-dev \
     xvfb \
+    xauth \
     fluxbox \
     x11vnc \
     novnc \
@@ -65,7 +66,7 @@ RUN --mount=type=cache,target=/root/.local/share/gem,sharing=locked \
 RUN --mount=type=cache,target=/root/.local/share/gem,sharing=locked \
     gem install bundler rails
 RUN --mount=type=cache,target=/root/.npm,sharing=locked \
-    npm install -g playwright@latest
+    npm install -g playwright@latest playwright-repl@latest
 RUN npx playwright install-deps chromium
 RUN playwright install chromium
 
@@ -95,6 +96,7 @@ COPY --from=rails-seed /opt/demo-rails /opt/demo-rails
 RUN cd /opt/demo-rails && bundle install
 
 COPY docker/jupyter-dagger/start-lab.sh /usr/local/bin/start-lab.sh
+COPY docker/jupyter-dagger/ipython-startup/ /root/.ipython/profile_default/startup/
 RUN chmod +x /usr/local/bin/start-lab.sh
 
 # Expose JupyterLab, app, and noVNC ports.

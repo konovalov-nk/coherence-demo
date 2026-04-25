@@ -1,0 +1,129 @@
+{
+  "formula": "workflow-01-greenfield-webapp-url-shortener",
+  "version": 1,
+  "type": "workflow",
+  "description": "Step-by-step workflow for the greenfield URL shortener scenario, from requirements to blast-radius linkage.",
+  "steps": [
+    {
+      "id": "w01",
+      "title": "Read requirements and identify minimum user-visible outcome",
+      "type": "task"
+    },
+    {
+      "id": "w02",
+      "title": "Translate requirements into first product spec",
+      "type": "task",
+      "needs": [
+        "w01"
+      ]
+    },
+    {
+      "id": "w03",
+      "title": "Decide which concerns become technical specs",
+      "type": "task",
+      "needs": [
+        "w02"
+      ]
+    },
+    {
+      "id": "w04",
+      "title": "Create product spec in DB with stable slug and description",
+      "type": "task",
+      "needs": [
+        "w03"
+      ]
+    },
+    {
+      "id": "w05",
+      "title": "Create technical specs, link them, simplify product spec",
+      "type": "task",
+      "needs": [
+        "w04"
+      ]
+    },
+    {
+      "id": "w06",
+      "title": "Create first product and technical ACs",
+      "type": "task",
+      "needs": [
+        "w05"
+      ]
+    },
+    {
+      "id": "w07",
+      "title": "Export deterministic Markdown snapshot of spec tree",
+      "type": "task",
+      "needs": [
+        "w06"
+      ]
+    },
+    {
+      "id": "w08",
+      "title": "Commit snapshot with Context Why Verify",
+      "type": "task",
+      "needs": [
+        "w07"
+      ]
+    },
+    {
+      "id": "w09",
+      "title": "Initialize app scaffold, database, and base structure",
+      "type": "task",
+      "needs": [
+        "w08"
+      ]
+    },
+    {
+      "id": "w10",
+      "title": "Implement smallest vertical slice for one product AC",
+      "type": "task",
+      "needs": [
+        "w09"
+      ]
+    },
+    {
+      "id": "w11",
+      "title": "Create first executable plan with assertions and observed objects",
+      "type": "task",
+      "needs": [
+        "w10"
+      ]
+    },
+    {
+      "id": "w12",
+      "title": "Run plan through runtime and collect evidence",
+      "type": "task",
+      "needs": [
+        "w11"
+      ]
+    },
+    {
+      "id": "w13",
+      "title": "Record review decision and commit only when AC is green",
+      "type": "task",
+      "needs": [
+        "w12"
+      ],
+      "gate": {
+        "type": "human",
+        "title": "Human review checkpoint before continuing"
+      }
+    },
+    {
+      "id": "w14",
+      "title": "Repeat loop for remaining product and technical ACs",
+      "type": "task",
+      "needs": [
+        "w13"
+      ]
+    },
+    {
+      "id": "w15",
+      "title": "Link ACs to code artifacts, index code-intel, compute blast radius",
+      "type": "task",
+      "needs": [
+        "w14"
+      ]
+    }
+  ]
+}

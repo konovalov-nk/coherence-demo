@@ -11,8 +11,16 @@ set -euo pipefail
 
 mkdir -p /tmp/lab-logs
 
+display_num="${DISPLAY#:}"
+rm -f "/tmp/.X${display_num}-lock" "/tmp/.X11-unix/X${display_num}"
+
 Xvfb "${DISPLAY}" -screen 0 1440x1000x24 >/tmp/lab-logs/xvfb.log 2>&1 &
-fluxbox >/tmp/lab-logs/fluxbox.log 2>&1 &
+for _ in $(seq 1 50); do
+  [ -S "/tmp/.X11-unix/X${display_num}" ] && break
+  sleep 0.1
+done
+
+DISPLAY="${DISPLAY}" fluxbox >/tmp/lab-logs/fluxbox.log 2>&1 &
 x11vnc -display "${DISPLAY}" -forever -shared -nopw -listen 0.0.0.0 >/tmp/lab-logs/x11vnc.log 2>&1 &
 
 if [ -x /usr/share/novnc/utils/novnc_proxy ]; then
