@@ -1,0 +1,4 @@
+msrv = "1.85"
+avoid-breaking-exported-api = true
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

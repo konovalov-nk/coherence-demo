@@ -32,6 +32,70 @@ After extracting, initialize a git repo and use the scripts in `scripts/` to wir
 - `scenarios/` — demo and onboarding scenario packs
 - `docker/` — demo environment configurations
 
+## Rust quality workflow (CLI)
+
+Install recommended tooling once:
+
+```bash
+make rust-tools-install
+```
+
+Run full quality gates locally:
+
+```bash
+make rust-ci
+```
+
+By default, Rust targets run in quiet mode and mostly show warnings/errors. To see full cargo output:
+
+```bash
+make rust-ci QUIET=0
+```
+
+To run checks for specific packages only:
+
+```bash
+make rust-dev PKGS="spec-core runtime-core"
+make rust-ci PKGS="spec-core"
+```
+
+Fast dev loop (with auto-format):
+
+```bash
+make rust-dev
+```
+
+Autofix mode (rustfmt + clippy --fix):
+
+```bash
+make rust-dev autofix
+# or
+make rust-dev AUTOFIX=1
+```
+
+Extended pre-release checks:
+
+```bash
+make rust-release
+```
+
+Available focused targets:
+
+- `make rust-fmt` / `make rust-fmt-check`
+- `make rust-check`
+- `make rust-clippy`
+- `make rust-test`
+- `make rust-doc`
+- `make rust-deny` / `make rust-audit` / `make rust-machete`
+- `make rust-semver` / `make rust-msrv`
+
+Workspace-wide lint policy is configured in `Cargo.toml` under `[workspace.lints.*]` and enabled per crate with:
+
+```toml
+[lints]
+workspace = true
+```
+
 ## Demo environment
 
 For interactive scenario walkthroughs, use the lab container:
