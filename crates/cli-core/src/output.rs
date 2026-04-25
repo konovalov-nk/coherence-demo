@@ -30,3 +30,46 @@ pub fn emit<T: Serialize>(context: &CliContext, text: &str, payload: &T) -> anyh
 
     Ok(())
 }
+
+#[derive(Debug, Serialize)]
+struct ErrorEnvelope<'a> {
+    code: u8,
+    kind: &'a str,
+    message: &'a str,
+    details: Option<&'a str>,
+}
+
+/// Emits a formatted error according to current output mode.
+pub fn emit_error(
+    context: &CliContext,
+    code: u8,
+    kind: &str,
+    message: &str,
+    details: Option<&str>,
+) {
+    match context.output_mode {
+        OutputMode::Text => {
+            eprintln!("error[E{code:03}] {message}");
+            if context.verbose > 0 {
+                eprintln!("kind: {kind}");
+            }
+            if let Some(extra) = details {
+                eprintln!("details: {extra}");
+            }
+        }
+        OutputMode::Json => {
+            let payload = ErrorEnvelope {
+                code,
+                kind,
+                message,
+                details,
+            };
+            match serde_json::to_string_pretty(&payload) {
+                Ok(body) => eprintln!("{body}"),
+                Err(_) => {
+                    eprintln!("{{\"code\":{code},\"kind\":\"{kind}\",\"message\":\"{message}\"}}")
+                }
+            }
+        }
+    }
+}

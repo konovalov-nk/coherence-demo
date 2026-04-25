@@ -3,14 +3,17 @@
 mod cli;
 mod commands;
 
-use anyhow::Result;
+use std::process::ExitCode;
+
 use clap::Parser;
-use cli_core::CommandRouter;
+use cli_core::{finalize, init_logging, CommandRouter};
 
 use crate::cli::Cli;
 
-fn main() -> Result<()> {
+fn main() -> ExitCode {
     let cli = Cli::parse();
     let context = cli.global.to_context();
-    cli.command.run(&context)
+    let result =
+        init_logging(&context, env!("CARGO_PKG_NAME")).and_then(|_| cli.command.run(&context));
+    finalize(&context, result)
 }

@@ -46,3 +46,33 @@ src/
 - Human mode: concise text
 - Machine mode: stable JSON object
 - Prefer one `--format` switch over ad-hoc `--json`/`--machine` flags
+
+## Error mapping policy
+
+Use `cli-core` shared mapping (`CliError` + `finalize`) for deterministic exits.
+
+Exit code mapping:
+
+- `1` internal
+- `2` usage
+- `3` config
+- `4` validation
+- `5` not_found
+
+Rules:
+
+- Return user-safe messages by default
+- Show extra internal details only with `--verbose`
+- Keep JSON error shape deterministic (`code`, `kind`, `message`, optional `details`)
+
+## Logging policy
+
+Use `cli-core::init_logging` in `main` before command dispatch.
+
+Defaults:
+
+- sink: `stderr`
+- format: compact text
+- level by verbosity: `info` (default), `debug` (`-v`), `trace` (`-vv`)
+- quiet mode (`--quiet`) raises default threshold to `warn`
+- `RUST_LOG` overrides defaults via `EnvFilter`
