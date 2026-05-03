@@ -1,17 +1,57 @@
 {
-  "id": "PLAN-AC-1",
-  "runtime": "browser",
+  "id": "PLAN-create-url-browser-rails",
+  "ac_id": "AC-CREATE",
+  "kind": "browser_e2e",
+  "runtime": {
+    "primary_adapter": "playwright",
+    "app_profile": "rails-url-shortener",
+    "base_url": "http://localhost:3000"
+  },
   "steps": [
-    { "op": "goto", "url": "http://localhost:4000/" },
-    { "op": "type", "target": { "kind": "label", "text": "URL" }, "value": "https://example.com" },
-    { "op": "click", "target": { "kind": "role", "role": "button", "text": "Shorten" } }
+    { "id": "open_form", "op": "browser.goto", "url": "http://localhost:3000/" },
+    { "id": "fill_url", "op": "browser.fill", "selector": "[data-testid='url-input']", "value": "http://example.com" },
+    { "id": "submit", "op": "browser.click", "selector": "[data-testid='shorten-button']" },
+    { "id": "wait_result", "op": "browser.wait_for_selector", "selector": "[data-testid='short-url']" }
   ],
-  "observe": [
-    { "object": "urls_table", "adapter": "sql", "query": "select id, original, short from urls order by id desc limit 5" },
-    { "object": "ui_result", "adapter": "browser", "kind": "page" }
+  "evidence_objects": [
+    {
+      "id": "urls_table",
+      "kind": "db.query",
+      "adapter": "sqlite",
+      "query": "select id, original_url, short_code from urls order by id"
+    },
+    {
+      "id": "result_link",
+      "kind": "ui.locator",
+      "adapter": "playwright",
+      "selector": "[data-testid='short-url']",
+      "fields": ["text", "href"]
+    }
+  ],
+  "observations": [
+    { "id": "urls_before", "object": "urls_table", "timing": "before_step", "step": "open_form" },
+    { "id": "urls_after_submit", "object": "urls_table", "timing": "after_step", "step": "wait_result" },
+    { "id": "result_link_after_submit", "object": "result_link", "timing": "after_step", "step": "wait_result" }
   ],
   "assertions": [
-    { "kind": "row_count_delta", "object": "urls_table", "expected_delta": 1 },
-    { "kind": "text_contains", "object": "ui_result", "value": "http://localhost:4000/" }
+    {
+      "id": "one_url_row_inserted",
+      "kind": "collection_count_delta",
+      "before": "urls_before.rows",
+      "after": "urls_after_submit.rows",
+      "equals": 1
+    },
+    {
+      "id": "submitted_url_persisted",
+      "kind": "field_equals",
+      "source": "urls_after_submit.rows[-1].original_url",
+      "equals": "http://example.com"
+    },
+    {
+      "id": "generated_link_visible",
+      "kind": "string_starts_with",
+      "source": "result_link_after_submit.href",
+      "prefix": "http://localhost:3000/"
+    }
   ]
 }

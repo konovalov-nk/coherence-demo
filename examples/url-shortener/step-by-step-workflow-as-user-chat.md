@@ -623,134 +623,313 @@ For MVP, the committed artifact is simply:
 
 9. Now I choose implementation platform.
 
-This decision itself should be visible in history, because later we want to know *why* Phoenix exists in this repo.
+This decision itself should be visible in history, because later we want to know *why* Rails exists in this repo.
 
-So I initialize app:
+For the first MVP I choose Ruby on Rails.
+
+Why Rails:
+- The app is small and CRUD-like.
+- Rails gives routing, controllers, views, validations, migrations, and tests with very little ceremony.
+- The demo environment already exposes a Rails app on `http://localhost:3000`.
+- SQLite is enough for the local MVP; persistence semantics still stay visible through the `urls` table.
+
+Important: this is not product behavior.
+Platform choice should not live in the product spec body.
+It belongs in commit history, a decision log, or a lower-level technical note.
+
+So I initialize the app:
 
 ```bash
-mix phx.new url_shortener --live --database postgres
+rails new url_shortener --database=sqlite3
 cd url_shortener
-mix ecto.create
+bin/rails db:create
 ```
+
+If I am running inside the prepared demo container, startup can now prefer `/workspace/url_shortener` and serve it on port `3000`.
 
 Then I commit project bootstrap and link it back to the spec:
 
 ```bash
-git add .
+# from repository root
+git add url_shortener/
 stc commit
 ```
 
 Commit message body:
 
 ```plaintext
-build(app): initialize Phoenix LiveView project for PRODUCT-1
+build(app): initialize Rails project for PRODUCT-1
 
 Context:
-- PRODUCT-1 is a small CRUD-like web app with form flow + redirect flow
-- We want strong conventions and fast scaffolding
+- PRODUCT-1 is a small web app with form flow, persistence, and redirect flow.
+- The first MVP needs a conventional stack that is easy to drive from browser runtime.
 
 Why:
-- Phoenix gives us web/UI primitives quickly
-- Erlang runtime is a good default for resilient web service
+- Rails gives us routing, views, validation, migrations, and tests quickly.
+- SQLite keeps the local demo self-contained while still giving us observable DB state.
+- The demo environment already supports Rails on port 3000.
 
 Verify:
-- mix test
-- mix phx.server
+- cd url_shortener
+- bin/rails test
+- bin/rails server -p 3000
 ```
 
-10. Now I need executable Plans for ACs.
+10. Now I create the minimal Rails implementation shape.
 
-Plan belongs to AC, and plan contains steps + assertions. That matches the ERD directly. 
+Before writing behavior, I want the app structure to make the domain visible.
 
-For `AC-1`:
+The product phrase "short URL" maps to a small `urls` table:
 
-```bash
-spec plan create AC-1 --runtime-kind="browser" --status="draft"
-# -> { id: "PLAN-1", ac_id: "AC-1", runtime_kind: "browser", status: "draft" }
-
-spec plan step add PLAN-1 --index=10 --op="goto" --description="Open http://localhost:4000/"
-spec plan step add PLAN-1 --index=20 --op="type" --description='Fill URL input with "http://example.com"'
-spec plan step add PLAN-1 --index=30 --op="click" --description='Press "Shorten" button'
-spec plan step add PLAN-1 --index=40 --op="wait" --description="Wait until result is visible"
-
-spec assertion add PLAN-1 \
-  --kind="db_row_count_delta" \
-  --description='`urls` table increases by 1'
-
-spec assertion add PLAN-1 \
-  --kind="ui_contains_text" \
-  --description='Rendered page contains generated short URL'
-
-spec assertion add PLAN-1 \
-  --kind="db_field_equals" \
-  --description='Newest `urls.original` equals submitted URL'
+```plaintext
+urls
+- id
+- original_url
+- short_code
+- created_at
+- updated_at
 ```
 
-For `AC-2`:
+`original_url` is the destination submitted by the user.
+`short_code` is the local code used in the short link path.
+
+I generate the first Rails objects:
 
 ```bash
-spec plan create AC-2 --runtime-kind="browser" --status="draft"
+cd url_shortener
+bin/rails generate model Url original_url:text short_code:string
+bin/rails generate controller Urls new create
+bin/rails generate controller Redirects show
+```
+
+Then I adjust the migration so `short_code` is unique:
+
+```ruby
+add_index :urls, :short_code, unique: true
+```
+
+And I migrate:
+
+```bash
+bin/rails db:migrate
+```
+
+The intended Rails file ownership is now roughly:
+
+- `app/models/url.rb` owns validation and short-code uniqueness rules.
+- `app/controllers/urls_controller.rb` owns create flow.
+- `app/views/urls/new.html.erb` owns form, success, and error UX.
+- `app/controllers/redirects_controller.rb` owns runtime redirect behavior.
+- `config/routes.rb` connects `/` and `/:short_code` to the right handlers.
+- `db/migrate/*_create_urls.rb` owns durable persistence shape.
+
+The route shape can be simple:
+
+```ruby
+root "urls#new"
+resources :urls, only: [:new, :create]
+get "/:short_code", to: "redirects#show", as: :short_url
+```
+
+I do not need the final production-grade implementation yet.
+I only need enough Rails structure for Plans to execute against something concrete.
+
+11. Now I need executable Plans for ACs.
+
+Plan belongs to AC, but plan is not only steps + loose assertions.
+
+The plan should contain:
+
+- steps: what user/system does
+- evidence objects: which objects we care about
+- observations: when each object state is captured
+- assertions: predicates over observations, step results, or literals
+
+The detailed architecture and examples are in `runtime-plan-evidence-architecture.md`.
+
+This matters because a vague assertion like `db_row_count_delta` is incomplete.
+It must say which two observations are compared, for example `urls_after_submit.rows - urls_before.rows == 1`.
+
+Because numeric AC ids depend on creation order, I first inspect product AC ids:
+
+```bash
+spec ac list PRODUCT-1
+```
+
+For readability below, I will use these names:
+
+- `AC-CREATE`: User can create a short URL from valid input.
+- `AC-INVALID`: Invalid input is rejected with clear feedback.
+- `AC-REDIRECT`: Opening short URL redirects to stored destination.
+- `AC-NOTFOUND`: Opening non-existing short URL shows not-found page.
+
+In the real CLI calls, replace those names with the actual `AC-*` ids returned by `spec ac list PRODUCT-1`.
+
+For `AC-CREATE`, I import a structured browser plan:
+
+```bash
+spec plan import plans/product-create-url.browser.rails.yml
+# -> { id: "PLAN-1", ac_id: "AC-CREATE", runtime_kind: "browser", status: "draft" }
+```
+
+That plan contains roughly:
+
+```yaml
+steps:
+  - id: open_form
+    op: browser.goto
+    url: http://localhost:3000/
+  - id: fill_url
+    op: browser.fill
+    selector: "[data-testid='url-input']"
+    value: http://example.com
+  - id: submit
+    op: browser.click
+    selector: "[data-testid='shorten-button']"
+  - id: wait_result
+    op: browser.wait_for_selector
+    selector: "[data-testid='short-url']"
+
+evidence_objects:
+  - id: urls_table
+    kind: db.query
+    adapter: sqlite
+    query: select id, original_url, short_code from urls order by id
+  - id: result_link
+    kind: ui.locator
+    adapter: playwright
+    selector: "[data-testid='short-url']"
+
+observations:
+  - id: urls_before
+    object: urls_table
+    timing: before_step
+    step: open_form
+  - id: urls_after_submit
+    object: urls_table
+    timing: after_step
+    step: wait_result
+  - id: result_link_after_submit
+    object: result_link
+    timing: after_step
+    step: wait_result
+
+assertions:
+  - id: one_url_row_inserted
+    kind: collection_count_delta
+    before: urls_before.rows
+    after: urls_after_submit.rows
+    equals: 1
+  - id: submitted_url_persisted
+    kind: field_equals
+    source: urls_after_submit.rows[-1].original_url
+    equals: http://example.com
+  - id: generated_link_visible
+    kind: string_starts_with
+    source: result_link_after_submit.href
+    prefix: http://localhost:3000/
+```
+
+For the other product ACs, I do the same:
+
+```bash
+spec plan import plans/product-invalid-url.browser.rails.yml
 # -> PLAN-2
 
-spec plan step add PLAN-2 --index=10 --op="goto" --description="Open http://localhost:4000/"
-spec plan step add PLAN-2 --index=20 --op="type" --description='Fill URL input with "not-a-url"'
-spec plan step add PLAN-2 --index=30 --op="click" --description='Press "Shorten" button'
-
-spec assertion add PLAN-2 --kind="db_row_count_delta" --description='`urls` table delta is 0'
-spec assertion add PLAN-2 --kind="ui_contains_text" --description='Validation error is visible'
-```
-
-For `AC-3`:
-
-```bash
-spec plan create AC-3 --runtime-kind="browser" --status="draft"
+spec plan import plans/product-redirect.browser.rails.yml
 # -> PLAN-3
 
-spec plan step add PLAN-3 --index=10 --op="seed" --description='Insert known short URL row into `urls` table'
-spec plan step add PLAN-3 --index=20 --op="goto" --description='Open short URL in browser'
-spec plan step add PLAN-3 --index=30 --op="wait" --description='Wait for redirect to finish'
-
-spec assertion add PLAN-3 --kind="http_status" --description='Initial response is redirect'
-spec assertion add PLAN-3 --kind="browser_url_equals" --description='Final browser URL equals original URL'
+spec plan import plans/product-not-found.browser.rails.yml
+# -> PLAN-4
 ```
+
+Each of those plan files should declare its own evidence objects and observation points.
+For example, `PLAN-2` compares `urls_before` and `urls_after_error`, while `PLAN-3` compares redirect response evidence and final browser URL evidence.
 
 I can inspect full artifact tree now:
 
 ```bash
-spec ac show AC-1
+spec ac show AC-CREATE
 spec plan show PLAN-1
 spec plan steps PLAN-1
+spec plan observations PLAN-1
 spec plan assertions PLAN-1
 ```
 
-9. Now runtime enters the picture.
+12. I add cheaper technical Plans where browser is not necessary.
+
+Product ACs mostly use browser runtime because the user-visible behavior matters.
+Technical ACs should use the cheapest trustworthy surface.
+
+For example, `TECH-1` URL validation policy can be verified with Rails model tests:
+
+```bash
+spec plan import plans/tech-url-validation.ruby-unit.rails.yml
+# -> PLAN-5
+```
+
+That plan observes a Ruby/Minitest report after `bin/rails test test/models/url_test.rb` and asserts that failures/errors are zero.
+
+`TECH-2` redirect resolution can use HTTP-level evidence without full visual review:
+
+```bash
+spec plan import plans/tech-redirect-resolution.http.rails.yml
+# -> PLAN-6
+```
+
+That plan observes the HTTP response for `GET /abc123` without following redirects and asserts that status and `Location` header match the stored destination.
+
+`TECH-3` persistence and uniqueness can use a Rails integration or model test:
+
+```bash
+spec plan import plans/tech-short-code-uniqueness.ruby-unit.rails.yml
+# -> PLAN-7
+```
+
+That plan observes the test report and, if needed, a JSON probe emitted by `bin/rails runner`.
+
+This keeps the browser flow small, while still making technical policy explicit.
+
+13. Now runtime enters the picture.
 
 At this point engineer should not call `browser-worker` directly in normal flow.
-Instead they run `runtime`, and runtime uses correct adapter under the hood.
+Instead they run `runtime`, and runtime uses the correct adapter under the hood.
 
 First I bring environment up:
 
 ```bash
-runtime env up --profile=url-shortener-dev
-# -> starts app, database, browser worker, local artifact store
+runtime env up --profile=url-shortener-rails-dev
+# -> starts Rails app, database, browser worker, local artifact store
 ```
 
-Then I execute plan:
+Then I execute the first product plan:
 
 ```bash
 runtime run PLAN-1 --spec PRODUCT-1
 # -> { run_id: "RUN-1", result: "failed" | "passed", ... }
 ```
 
-This creates `RUN`, `EVIDENCE_BUNDLE`, and `EVIDENCE_ARTIFACT` records, because every execution should leave behind inspectable evidence instead of only boolean pass/fail. Assertions are supposed to be connected to those artifacts so human can see what changed. 
+This creates `RUN`, `EVIDENCE_BUNDLE`, and `EVIDENCE_ARTIFACT` records, because every execution should leave behind inspectable evidence instead of only boolean pass/fail.
+Assertions are supposed to be connected to those artifacts so human can see what changed.
 
-10. If run failed, I inspect evidence:
+For Rails URL shortener MVP, the most important evidence is:
+
+- screenshot before submit
+- screenshot after submit
+- browser trace
+- request/response metadata
+- `urls` table before run
+- `urls` table after run
+- assertion results
+
+14. If run failed, I inspect evidence.
 
 ```bash
 runtime evidence list RUN-1
 runtime evidence show RUN-1 --artifact-kind="screenshot"
 runtime evidence show RUN-1 --artifact-kind="db_snapshot"
 runtime evidence show RUN-1 --artifact-kind="browser_trace"
+runtime evidence show RUN-1 --artifact-kind="http_trace"
 ```
 
 Or I open review UI / TUI:
@@ -760,6 +939,7 @@ review open RUN-1
 # -> current step
 # -> screenshots
 # -> before/after DB state
+# -> request/response metadata
 # -> assertion results
 # -> maybe replay
 ```
@@ -772,33 +952,56 @@ review watch PLAN-1 --live
 
 Now human sees exactly what AC is doing and can answer:
 
-* is this flow matching intent?
-* is there visual mess?
-* is the state change correct?
-* are we checking the right thing?
+- is this flow matching intent?
+- is there visual mess?
+- is the state change correct?
+- are we checking the right thing?
+- did Rails persist exactly what we expected?
 
-11. Once AC is truly green, I record review decision:
+15. Once AC is truly green, I record review decision.
 
 ```bash
 review decide RUN-1 \
   --status="approved" \
-  --note="UI shows generated short URL and urls table contains expected row"
+  --note="UI shows generated short URL and urls table contains expected original_url and short_code"
 ```
 
-That creates `REVIEW_DECISION` linked to the run. Again, that’s part of the MVP artifact chain we want. 
+That creates `REVIEW_DECISION` linked to the run.
+Again, that is part of the MVP artifact chain we want.
 
-12. While implementing the feature, I repeat this loop:
-
-* write a bit of Phoenix code
-* run one plan
-* inspect evidence
-* approve/reject
-* commit with spec/AC references
-
-Example commit after AC-1 turns green:
+If the run is wrong but the tool passed, I reject it:
 
 ```bash
-git add .
+review decide RUN-1 \
+  --status="rejected" \
+  --note="Generated link is visible, but success page does not show enough context for user to copy it confidently"
+```
+
+The point is not to pretend automation replaces human judgment.
+The point is to make human judgment easier and better attached to evidence.
+
+16. While implementing the feature, I repeat this loop.
+
+- write a small Rails slice
+- run the smallest relevant plan
+- inspect evidence
+- approve or reject
+- commit with spec/AC/run references
+
+Typical implementation slices:
+
+- create `urls` table and `Url` model
+- implement URL validation policy
+- implement short-code generation and uniqueness
+- implement create form and success/error rendering
+- implement redirect controller
+- implement not-found behavior
+
+Example commit after `AC-CREATE` turns green:
+
+```bash
+# from repository root
+git add url_shortener/
 stc commit
 ```
 
@@ -808,45 +1011,140 @@ Commit message:
 feat(urls): implement valid URL submission flow
 
 Context:
-- PRODUCT-1 / AC-1 requires user to submit valid URL and receive generated short URL
+- PRODUCT-1 / AC-CREATE requires user to submit valid URL and receive generated short URL.
+- PLAN-1 is the browser plan for that happy path.
 
 Why:
-- This is the first happy-path slice of the feature
-- Needed before validation and redirect flows can be tested
+- This is the first user-visible slice of the URL shortener.
+- It proves form rendering, persistence, short-code generation, and success feedback together.
 
 Verify:
+- cd url_shortener && bin/rails test
 - runtime run PLAN-1 --spec PRODUCT-1
 - review open <latest RUN for PLAN-1>
 ```
 
-13. Once feature is stable enough, I start linking code files back to the spec.
+Example commit after invalid input is green:
+
+```plaintext
+fix(urls): reject invalid URL submissions
+
+Context:
+- PRODUCT-1 / AC-INVALID requires invalid input to show clear feedback without creating a record.
+- TECH-1 owns the underlying URL validation policy.
+
+Why:
+- The create flow must not persist malformed or disallowed destinations.
+- Clear error feedback is part of the product behavior, not only a backend concern.
+
+Verify:
+- cd url_shortener && bin/rails test
+- runtime run PLAN-2 --spec PRODUCT-1
+- review open <latest RUN for PLAN-2>
+```
+
+Example commit after redirect is green:
+
+```plaintext
+feat(urls): redirect short links to stored destinations
+
+Context:
+- PRODUCT-1 / AC-REDIRECT requires existing short URLs to redirect to stored destinations.
+- TECH-2 owns redirect resolution semantics.
+
+Why:
+- Redirect behavior is the core consumption path for generated short URLs.
+- The handler should use the stored destination directly and avoid recursive downstream resolution.
+
+Verify:
+- cd url_shortener && bin/rails test
+- runtime run PLAN-3 --spec PRODUCT-1
+- review open <latest RUN for PLAN-3>
+```
+
+17. Once product behavior is stable, I run the full MVP plan set.
+
+```bash
+runtime run PLAN-1 --spec PRODUCT-1
+runtime run PLAN-2 --spec PRODUCT-1
+runtime run PLAN-3 --spec PRODUCT-1
+runtime run PLAN-4 --spec PRODUCT-1
+```
+
+For technical plans:
+
+```bash
+runtime run PLAN-5 --spec TECH-1
+runtime run PLAN-6 --spec TECH-2
+runtime run PLAN-7 --spec TECH-3
+```
+
+Then I review the product evidence first:
+
+```bash
+review open <RUN for PLAN-1>
+review open <RUN for PLAN-2>
+review open <RUN for PLAN-3>
+review open <RUN for PLAN-4>
+```
+
+I do not need to visually review every model test if the evidence is boring and trustworthy.
+But I do want the browser plans reviewed by a human, because the UI and redirect behavior are user-visible.
+
+18. After the Rails implementation settles, I link code files back to specs.
 
 Manual linking first:
 
 ```bash
-codeintel link file PRODUCT-1 lib/url_shortener/urls.ex \
-  --reason="Core URL creation logic"
+codeintel link file PRODUCT-1 url_shortener/app/controllers/urls_controller.rb \
+  --reason="URL creation flow"
 
-codeintel link file PRODUCT-1 lib/url_shortener_web/live/url_live.ex \
+codeintel link file PRODUCT-1 url_shortener/app/views/urls/new.html.erb \
   --reason="Form rendering and success/error messages"
 
-codeintel link file PRODUCT-1 lib/url_shortener_web/controllers/redirect_controller.ex \
+codeintel link file PRODUCT-1 url_shortener/app/controllers/redirects_controller.rb \
   --reason="Short URL redirect flow"
+
+codeintel link file TECH-1 url_shortener/app/models/url.rb \
+  --reason="URL validation policy"
+
+codeintel link file TECH-2 url_shortener/app/controllers/redirects_controller.rb \
+  --reason="Redirect resolution semantics"
+
+codeintel link file TECH-3 url_shortener/app/models/url.rb \
+  --reason="Short-code generation and uniqueness"
+
+codeintel link file TECH-3 url_shortener/db/migrate/*_create_urls.rb \
+  --reason="Persistence shape and unique short_code index"
 ```
 
-These become `SPEC_FILE_LINK` records. 
+These become `SPEC_FILE_LINK` records.
 
-14. After that I add SCIP index on top.
+This is deliberately manual at first.
+MVP does not need perfect automatic mapping.
+It needs a useful mapping that lets humans and later tools ask better questions.
+
+19. After that I add code indexing on top.
 
 ```bash
-codeintel scip index --project=. --format=auto --output=.artifacts/url-shortener.scip
+codeintel scip index --project=url_shortener --format=auto --output=.artifacts/url-shortener.scip
 codeintel scip ingest .artifacts/url-shortener.scip
 codeintel scip map PRODUCT-1
+codeintel scip map TECH-1
+codeintel scip map TECH-2
+codeintel scip map TECH-3
 ```
 
-At first this can stay file-level only. Symbol-level can come later.
+At first this can stay file-level only.
+Symbol-level mapping can come later.
 
-15. Now I can ask impact questions.
+The important MVP boundary is:
+
+- manual file links are enough to prove blast radius workflow
+- SCIP ingestion can enrich those links later
+- committed spec Markdown should not be mutated just because code index metadata changed
+
+20. Now I can ask impact questions.
 
 ```bash
 codeintel coverage PRODUCT-1
@@ -859,7 +1157,7 @@ And in PR / diff flow:
 
 ```bash
 git diff --name-only main...HEAD > /tmp/changed-files.txt
-blast-radius from-diff --files=/tmp/changed-files.txt
+codeintel blast-radius --files=/tmp/changed-files.txt
 ```
 
 or:
@@ -867,26 +1165,84 @@ or:
 ```bash
 codeintel blast-radius --base=main --head=HEAD
 # -> PRODUCT-1 affected
-# -> AC-1, AC-2, AC-3 should be rerun
+# -> TECH-1 affected
+# -> AC-CREATE, AC-INVALID, AC-REDIRECT, AC-NOTFOUND should be considered for rerun
+# -> PLAN-1, PLAN-2, PLAN-3, PLAN-4 are recommended
 ```
 
-16. At the end of this greenfield workflow, I have:
+This is the first point where the workflow becomes more than a better test runner.
+Now a diff can answer:
 
-* ambiguous requirements preserved in `requirements.md`
-* product spec in sqlite
-* 3 ACs
-* executable plans
-* multiple runs with evidence
-* review decisions
-* commits linked to spec/AC ids
-* file links
-* initial codeintel / blast radius support
+- which specs are affected?
+- which ACs should I rerun?
+- which evidence should reviewer inspect?
+- which files have no spec coverage?
 
-Only after this loop feels good do I start decomposing:
+21. At the end I export and commit the current artifact state again.
 
-* product spec into smaller product specs
-* maybe some product specs into technical/infra specs
-* maybe runtime plans into reusable templates
+If specs, ACs, plans, or links changed during implementation, I export them:
+
+```bash
+spec export --format=markdown --output=specs/
+```
+
+Then I commit the stable MVP snapshot:
+
+```bash
+# from repository root
+git add specs/ url_shortener/
+stc commit
+```
+
+Commit message:
+
+```plaintext
+feat(urls): complete URL shortener MVP workflow
+
+Context:
+- PRODUCT-1 covers create, validation, redirect, and not-found behavior for short URLs.
+- TECH-1, TECH-2, and TECH-3 capture validation, redirect, and persistence decisions.
+
+Why:
+- The first MVP should prove the full artifact chain, not just ship a small Rails app.
+- We now have specs, ACs, plans, runs, evidence, review decisions, commits, and file links connected around one compact scenario.
+
+Verify:
+- cd url_shortener && bin/rails test
+- runtime run PLAN-1 --spec PRODUCT-1
+- runtime run PLAN-2 --spec PRODUCT-1
+- runtime run PLAN-3 --spec PRODUCT-1
+- runtime run PLAN-4 --spec PRODUCT-1
+- review open <latest PRODUCT-1 runs>
+- codeintel blast-radius --base=main --head=HEAD
+```
+
+Again, committed Markdown is the human-readable snapshot.
+Run metadata, review decisions, code indexes, and commit links can live in tooling DB, git notes, or other metadata stores.
+
+22. At the end of this greenfield workflow, I have:
+
+- ambiguous requirements preserved in `requirements.md`
+- one product spec
+- three technical specs
+- product ACs for create, invalid input, redirect, and not-found behavior
+- technical ACs for validation, redirect semantics, and uniqueness/persistence
+- executable plans
+- Rails app implementation
+- multiple runs with evidence
+- review decisions
+- commits linked to spec/AC ids
+- file links from specs to Rails files
+- initial codeintel / blast radius support
+
+Only after this loop feels good do I start expanding the system:
+
+- split product spec into smaller product specs if the product grows
+- add infra specs for deployment/runtime constraints
+- make runtime plans reusable as templates
+- improve symbol-level code intelligence
+- add richer review UI
+- add CI jobs that recommend reruns from blast-radius output
 
 ---
 
@@ -894,24 +1250,23 @@ A few design opinions from me, because they matter here:
 
 The engineer probably needs only **five first-class CLIs** in MVP:
 
-* `spec`
-* `stc`
-* `runtime`
-* `review`
-* `codeintel`
+- `spec`
+- `stc`
+- `runtime`
+- `review`
+- `codeintel`
 
 Everything else is either:
 
-* external project tooling (`mix`, `git`, `docker`, etc.)
-* internal worker process (`browser-worker`)
-* or later specialization (`blast-radius` can even live under `codeintel` at first)
+- external project tooling (`rails`, `git`, `docker`, etc.)
+- internal worker process (`browser-worker`)
+- later specialization (`blast-radius` can live under `codeintel` at first)
 
 And one more thing: I would keep **platform choice** out of the product spec body itself.
-“Phoenix LiveView because…” is useful, but it belongs more naturally either in:
+"Rails because..." is useful, but it belongs more naturally either in:
 
-* a lower-level technical spec, or
-* a commit message / decision log
+- a lower-level technical spec
+- a commit message
+- a decision log
 
 The product spec should mostly stay readable from user and business intent perspective.
-
-If you want, I can now turn this into a polished `docs/bootstrap/04-url-shortener-workflow.md` replacement that reads like a real canonical workflow doc rather than a chat continuation.
